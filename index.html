@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi de tâche</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f1efe8;
+    color: #2c2c2a;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .container { width: 100%; max-width: 420px; }
+  label {
+    font-size: 14px;
+    color: #5f5e5a;
+    display: block;
+    margin-bottom: 6px;
+  }
+  input {
+    width: 100%;
+    height: 44px;
+    font-size: 16px;
+    padding: 0 12px;
+    border: 1px solid #d3d1c7;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #2c2c2a;
+    margin-bottom: 16px;
+  }
+  input:focus { outline: 2px solid #378add; border-color: #378add; }
+  button {
+    width: 100%;
+    height: 48px;
+    font-size: 16px;
+    font-weight: 500;
+    border: 1px solid #d3d1c7;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #2c2c2a;
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.98); background: #f1efe8; }
+  .card {
+    background: #ffffff;
+    border: 1px solid #d3d1c7;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+  }
+  .task-name {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 16px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .stat {
+    background: #f1efe8;
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .stat-label {
+    font-size: 13px;
+    color: #5f5e5a;
+    margin-bottom: 4px;
+  }
+  .stat-value {
+    font-size: 18px;
+    font-weight: 500;
+  }
+  #tracking { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div id="setup">
+    <label for="task-name">Nom de la tâche</label>
+    <input type="text" id="task-name" placeholder="Nom de la tâche" />
+
+    <label for="deadline">Échéance</label>
+    <input type="datetime-local" id="deadline" />
+
+    <button id="start-btn" type="button">Démarrer</button>
+  </div>
+
+  <div id="tracking">
+    <div class="card">
+      <div class="task-name" id="display-name"></div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Écoulé</div>
+          <div class="stat-value" id="elapsed">0j 0h 0min 0s</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Restant</div>
+          <div class="stat-value" id="remaining">0j 0h 0min 0s</div>
+        </div>
+      </div>
+    </div>
+    <button id="reset-btn" type="button">Nouvelle tâche</button>
+  </div>
+
+</div>
+
+<script>
+var STORAGE_KEY = 'task_timer_state';
+var intervalId = null;
+
+function formatDuration(ms, allowNegative) {
+  var neg = ms < 0;
+  var abs = Math.abs(ms);
+  var totalSeconds = Math.floor(abs / 1000);
+  var days = Math.floor(totalSeconds / 86400);
+  var hours = Math.floor((totalSeconds % 86400) / 3600);
+  var minutes = Math.floor((totalSeconds % 3600) / 60);
+  var seconds = totalSeconds % 60;
+  var str = '';
+  if (days > 0) str += days + 'j ';
+  str += hours + 'h ' + minutes + 'min ' + seconds + 's';
+  if (neg && allowNegative) str = '-' + str;
+  return str;
+}
+
+function tick(state) {
+  var now = Date.now();
+  document.getElementById('elapsed').textContent = formatDuration(now - state.start, false);
+  document.getElementById('remaining').textContent = formatDuration(state.deadline - now, true);
+}
+
+function showTracking(state) {
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('tracking').style.display = 'block';
+  document.getElementById('display-name').textContent = state.name;
+  tick(state);
+  if (intervalId) clearInterval(intervalId);
+  intervalId = setInterval(function() { tick(state); }, 1000);
+}
+
+function showSetup() {
+  document.getElementById('setup').style.display = 'block';
+  document.getElementById('tracking').style.display = 'none';
+  if (intervalId) { clearInterval(intervalId); intervalId = null; }
+}
+
+document.getElementById('start-btn').onclick = function() {
+  var name = document.getElementById('task-name').value.trim() || 'Tâche sans nom';
+  var deadlineInput = document.getElementById('deadline').value;
+  if (!deadlineInput) {
+    alert('Merci de définir une échéance');
+    return;
+  }
+  var state = {
+    name: name,
+    start: Date.now(),
+    deadline: new Date(deadlineInput).getTime()
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  showTracking(state);
+};
+
+document.getElementById('reset-btn').onclick = function() {
+  localStorage.removeItem(STORAGE_KEY);
+  document.getElementById('task-name').value = '';
+  document.getElementById('deadline').value = '';
+  showSetup();
+};
+
+(function init() {
+  var saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    showTracking(JSON.parse(saved));
+  } else {
+    showSetup();
+  }
+})();
+</script>
+</body>
+</html>
